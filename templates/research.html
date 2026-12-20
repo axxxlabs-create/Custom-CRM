@@ -1,0 +1,38 @@
+{% extends 'base.html' %}{% block title %}Research{% endblock %}{% block content %}
+<h1>Research</h1>
+<p class="subtitle">Monitor public pages and review proposed changes. All times UTC.</p>
+{% set admin = current_user.role=='admin' %}
+{% if admin %}
+<details class="panel" {% if not watches %}open{% endif %}><summary><b>Add a source</b></summary>
+<form method="post" class="watch">
+<input type="hidden" name="csrf" value="{{csrf}}">
+<label>Public HTTPS page<input required name="url" type="url" placeholder="https://example.org/services"></label>
+<label>Research question<input required name="goal" maxlength="400" placeholder="What makes booking easier?"></label>
+<label>Keywords, separated by commas<input required name="terms" placeholder="availability, pricing, cancellation"></label>
+<label>Interval in hours<input name="hours" type="number" min="1" max="720" value="24" required></label>
+<label>Alert score out of 100<input name="threshold" type="number" min="0" max="100" value="75" required></label>
+<label>Extra pages on this site<input name="depth" type="number" min="0" max="3" value="1" required></label>
+<button name="action" value="add">Schedule research</button></form>
+<small>Use permitted public sources only. Configured AI services receive excerpts and candidate links. Alerts go to the worker’s configured destinations.</small></details>
+{% endif %}
+<h2>Sources</h2>
+{% for w in watches %}<section class="panel finding"><strong>{{w.goal}}</strong><br><a href="{{w.url}}" rel="noreferrer">{{w.url}}</a>
+<p>{{w.terms}} · Every {{w.hours}}h · Alert ≥ {{w.threshold}} · {{w.depth}} extra pages</p>
+<p>{{w.state}} · {{w.last or 'Waiting for worker'}}</p>
+{% if admin %}<form method="post"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="id" value="{{w.id}}">
+<button class="small" name="action" value="run">{{'Queue now' if w.active else 'Resume'}}</button>
+{% if w.active %}<button class="small secondary" name="action" value="pause">Pause</button>{% endif %}</form>{% endif %}
+</section>{% else %}<p>No sources configured.</p>{% endfor %}
+<h2>Recent findings</h2>
+{% for f in rows %}<article class="panel finding">
+<small>{{f.created}} · {{f.method}} · {{f.alerts or 'Dashboard only'}}</small>
+<h3><strong>{{f.score}}/100</strong> &nbsp; {{f.goal}}</h3><p>{{f.summary}}</p>
+<blockquote>{{f.quote}}</blockquote><a href="{{f.url}}" rel="noreferrer">View source ↗</a>
+<p><b>Suggested test</b><br>{{f.adjustment}}</p>
+{% if f.task %}Review task #{{f.task}}{% elif admin and projects %}
+<form method="post"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="id" value="{{f.id}}">
+<label>Project<select name="project" required><option value="">Choose a project</option>{% for p in projects %}<option value="{{p.id}}">{{p.name}}</option>{% endfor %}</select></label>
+<button class="small" name="action" value="task">Create review task</button></form>
+{% elif admin %}<small>Add a CRM project to create a review task.</small>{% endif %}</article>
+{% else %}<section class="panel">New findings appear here after the worker checks a source.</section>{% endfor %}
+{% endblock %}
