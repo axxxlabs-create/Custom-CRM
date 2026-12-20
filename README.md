@@ -1,4 +1,4 @@
-# Axxx CRM 1.1.0 — standalone MVP
+# Axxx CRM 1.2.0 — standalone MVP
 **Research module** — See [RESEARCH.md](RESEARCH.md) for worker startup, model settings, email and phone alerts.
 
 A runnable local CRM prototype for Freelancer project 40869108. This version uses Python/Flask and SQLite to support the Axxx Labs Termux/Ubuntu workflow. **The original quotation proposed Laravel/PHP and MariaDB; this is an alternative prototype, not that production implementation.**
@@ -52,7 +52,7 @@ Authenticated GET /api/v1/customers and GET /api/v1/customers/<id> return JSON o
 ## Deployment and limitations
 Local demo/MVP, not audited or ready to expose publicly. The installer and foreground launch path target Termux/Ubuntu; executed integration tests were run in Linux/Python 3.12, not Android or a real Ubuntu server. This application uses parameterized values, password hashing, CSRF protection, server-side role checks and SQLite foreign keys. Before any public deployment: configure HTTPS, secure cookies (AXCRM_HTTPS=1), login throttling, staff session revocation, managed secrets, monitoring, tested backups, data retention, and an independent security review. Use a production WSGI server and reverse proxy instead of Flask's development server. Example behind a configured HTTPS proxy: `.venv/bin/gunicorn -b 127.0.0.1:8780 'app:create_app()'`. Set AXCRM_DATA to a private writable directory if needed. AXCRM_SECRET can override generated local secret.
 
-Not included: customer self-service portal, campaign automation, customer email delivery, third-party payment/website integration, machine API authentication, advanced reporting, MariaDB migration or actual Laravel implementation. Scope includes basic CRUD and workflow operations; audit entries record changes, not immutable forensic records. No hosted service has been deployed. UI rendering has not been browser-tested.
+Not included: customer self-service portal, campaign automation, customer email delivery, third-party payment/website integration, machine API authentication, advanced reporting, MariaDB migration or actual Laravel implementation. Scope includes basic CRUD and workflow operations; audit entries record changes, not immutable forensic records. No hosted service has been deployed. Settings forms have been exercised with Flask tests. Visual layout still needs browser verification.
 
 ## Tests
 Run `bash manage.sh test` after installation. Network and model tests use simulated responses.

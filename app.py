@@ -126,7 +126,7 @@ def create_app(config=None):
         return {'current_user':g.user,'csrf':session.get('csrf'),'nav':nav}
     @app.get('/health')
     def health():
-        db().execute('SELECT 1');return jsonify(status='ok',version='1.0.0')
+        db().execute('SELECT 1');return jsonify(status='ok',version='1.2.0')
     @app.route('/login',methods=['GET','POST'])
     def login():
         if request.method=='POST':
@@ -240,9 +240,10 @@ def create_app(config=None):
     @app.errorhandler(403)
     @app.errorhandler(404)
     def errors(e):return render_template('error.html',error=e),e.code
-    import research
-    with connect(app.config["DATABASE"]) as con: con.executescript(research.SCHEMA)
+    import research, controls
+    with connect(app.config["DATABASE"]) as con: con.executescript(research.SCHEMA+controls.SCHEMA)
     research.register(app,db,admin,audit)
+    controls.register(app,db,admin,audit)
     return app
 
 def main():

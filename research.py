@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS deliveries(
  due INTEGER DEFAULT 0, state TEXT DEFAULT 'Pending', PRIMARY KEY(finding,channel));
 """
 AGENT = 'AxxxResearch'
-ENV = os.environ
+from controls import ENV, runtime, target
 
 def check(url):
     u = urlsplit(url)
@@ -152,9 +152,14 @@ def send(channel,row):
             s.send_message(letter)
 
 def deliver(db):
-    for r in db.execute("""SELECT f.*,d.channel,d.tries FROM deliveries d JOIN findings f ON d.finding=f.id
+    for r in db.execute("""SELECT f.*,d.channel,d.tries,t.target FROM deliveries d JOIN findings f ON d.finding=f.id
+                        LEFT JOIN alert_targets t ON t.finding=d.finding AND t.channel=d.channel
                         WHERE d.state='Pending' AND d.due<=? LIMIT 20""",(time.time(),)).fetchall():
         try:
+            if r['target']!=target(r['channel']) or r['channel'] not in channels():
+                with db:
+                    db.execute("UPDATE deliveries SET state='Held' WHERE finding=? AND channel=?",(r['id'],r['channel']))
+                continue
             send(r['channel'],r)
             state='Sent'
         except Exception:
@@ -162,6 +167,18 @@ def deliver(db):
         with db:
             db.execute('UPDATE deliveries SET state=?,tries=tries+1,due=? WHERE finding=? AND channel=?',
                        (state,time.time()+60*2**r['tries'],r['id'],r['channel']))
+
+def sample(w):
+    policy=RobotFileParser()
+    policy.parse(fetch(urljoin(w['url'],'/robots.txt'),True).splitlines())
+    if not policy.can_fetch(AGENT,w['url']): raise PermissionError()
+    delay=max(2,policy.crawl_delay(AGENT) or 0)
+    if delay>15: raise ValueError('Delay exceeds interactive limit')
+    time.sleep(delay)
+    page=Page()
+    page.feed(fetch(w['url']))
+    if not ' '.join(page.parts).strip(): raise ValueError('No text')
+    return page
 
 def scan(db,w):
     root=w['url']
@@ -190,17 +207,26 @@ def scan(db,w):
                 count+=1
                 if result[0]>=w['threshold']:
                     for channel in channels():
+                        db.execute('INSERT INTO alert_targets VALUES(?,?,?)',(cur.lastrowid,channel,target(channel)))
                         db.execute('INSERT INTO deliveries(finding,channel) VALUES(?,?)',(cur.lastrowid,channel))
     return f'{count} new' + (' · model fallback' if warnings else '')
 
 def tick(db):
+    with db:
+        db.execute("INSERT OR REPLACE INTO worker_status VALUES(1,?,'Checking')",(int(time.time()),))
+    with runtime(db):
+        process(db)
+    with db:
+        db.execute("UPDATE worker_status SET seen=?,mode='Pass finished' WHERE id=1",(int(time.time()),))
+
+def process(db):
     for w in db.execute('SELECT * FROM watches WHERE active=1 AND due<=? ORDER BY due LIMIT 10',(time.time(),)).fetchall():
         try: state=scan(db,w)
         except Exception as exc:
             state='Blocked by robots.txt' if isinstance(exc,PermissionError) else 'Check source · '+type(exc).__name__
         with db:
-            db.execute('UPDATE watches SET last=CURRENT_TIMESTAMP,state=?,due=? WHERE id=?',
-                       (state,time.time()+3600*w['hours'],w['id']))
+            db.execute('UPDATE watches SET last=CURRENT_TIMESTAMP,state=?,due=? WHERE id=? AND active=1 AND due=?',
+                       (state,time.time()+3600*w['hours'],w['id'],w['due']))
     deliver(db)
 
 def register(app,db,admin,audit):

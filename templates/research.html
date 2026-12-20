@@ -2,7 +2,7 @@
 <h1>Research</h1>
 <p class="subtitle">Monitor public pages and review proposed changes. All times UTC.</p>
 {% set admin = current_user.role=='admin' %}
-{% if admin %}
+{% if admin %}<p><a href="/research/settings">Configure and test research →</a></p>
 <details class="panel" {% if not watches %}open{% endif %}><summary><b>Add a source</b></summary>
 <form method="post" class="watch">
 <input type="hidden" name="csrf" value="{{csrf}}">

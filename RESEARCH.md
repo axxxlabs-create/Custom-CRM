@@ -1,4 +1,29 @@
-# AxxxCRM Research 1.1.0
+# AxxxCRM Research 1.2.0
+
+## 1.2.0 administrator quick start
+
+Sign in as an administrator and open **Research settings** at /research/settings. Research and monitoring remain available to the existing roles. Only admins can change configuration, send tests or view test history.
+
+1. Start the CRM and worker as described below. Worker status shows the last check-in. Refresh the page to update it. A time shown here does not guarantee that the process is still running.
+2. Enter a complete chat completions URL, such as http://127.0.0.1:11434/v1/chat/completions for an appropriately configured local service. Choose evaluator and optional guide identifiers available on that service. Save, then test both models. This makes two model calls with synthetic data and may cost money. The guide must return a JSON index and the evaluator must return valid JSON with an exact evidence quote and score. The test does not rate model quality.
+3. Configure a single email destination with implicit TLS (normally 465), or an HTTPS ntfy server root, private topic and token. Save each group. Explicitly confirm a test before sending. Confirm actual receipt yourself. Tests are synchronous in the web process. A network timeout may take a minute per model call.
+4. Add an approved public page in Research. Under Scrapers & schedules edit the page, objective, terms, hourly interval, extra pages and alert threshold. Save first. The page test fetches robots.txt and the initial page only, without AI or notifications. It skips pages requiring more than 15 seconds of crawl delay. Preview lists three estimated UTC starts, assuming the worker runs on time. A paused source stays paused. The first scheduled check after editing is one interval away. Use Queue now in Research for an immediate worker check. Tests never bypass robots.txt.
+5. Check the latest eight test results. The worker reads saved groups each pass. A pass already in progress can finish using previous settings. Tests do not depend on an active worker.
+
+### Credentials and upgrades
+Keep this local prototype on loopback. Grant admin access only to trusted operators who may configure outbound connections. Saving replaces all environment defaults for that group. Blank secret fields preserve previously saved values at the same endpoint. Re-enter credentials after changing host, SMTP port or login. Disable retains the saved values and overrides environment settings. Forget deletes the group and restores environment defaults, which may reactivate delivery. Existing environment-only settings continue working in the worker. Save settings in the UI to enable interactive provider tests.
+
+The private file beside the database (normally data/crm.providers.json) holds plaintext credentials with owner-only permissions (0600). Keep the directory private. SQLite backups exclude the settings file. Back it up separately with encryption or re-enter credentials after a restore. Test history and audit entries omit secret fields. Queued messages for a changed or disabled destination and old 1.1.0 pending alerts with no destination fingerprint are marked Held when checked. They are not sent automatically.
+
+**Upgrade from 1.1.0** — stop the worker and CRM. Use bash manage.sh backup --output /absolute/new/backup.sqlite3 from the old installation. Keep a separate copy of the old data folder. Extract this release into a new directory. Copy the private data folder including secret.key into the new AxxxCRM directory, or point AXCRM_DATA to the existing directory in both terminals. Run the following inside the new AxxxCRM directory without running init again.
+
+    python3 -m venv .venv
+    .venv/bin/python -m pip install -r requirements.txt
+    bash manage.sh test
+    bash manage.sh start
+
+In a second terminal run bash manage.sh research. Startup adds the settings status and test tables automatically. Check /health for 1.2.0 and review saved sources. For rollback stop both processes and restore the pre-upgrade data with the previous release.
+
 
 ## Start
 For a fresh installation unpack the ZIP into a new directory, enter AxxxCRM and run:

@@ -1,0 +1,47 @@
+{% extends 'base.html' %}{% block title %}Research settings{% endblock %}
+{% macro token(group) %}<input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="group" value="{{group}}">{% endmacro %}
+{% block content %}
+<h1>Research settings</h1>
+<p class="subtitle">Manage providers, monitor the worker and test saved configurations.</p>
+<section class="panel control">
+<h2>Research worker</h2>
+{% if worker %}<b>{{worker.mode}}</b> · last update {{age}} seconds ago{% if age>120 %}<p>Check the worker process. It may be offline or waiting for a response.</p>{% endif %}
+{% else %}No check-in yet. Start the worker with <code>bash manage.sh research</code>.{% endif %}
+<p><a href="/research/settings">Refresh status</a> · <a href="/research">View research and add sources</a></p>
+</section>
+<nav class="jump">{% for key,name,_,_,_,_ in groups %}<a href="#{{key}}">{{name}}</a>{% endfor %}<a href="#sources">Scrapers &amp; schedules</a><a href="#checks">Test history</a></nav>
+{% for key,name,fields,values,state,stored in groups %}
+<section class="panel control" id="{{key}}"><div class="row12"><h2>{{name}}</h2><span class="tag12">{{state}}</span></div>
+<p class="muted">{{ {'ai':'Use an OpenAI-compatible endpoint. The guide prioritizes links. The evaluator scores the evidence. An empty guide uses the evaluator.','email':'Use SMTP with implicit TLS. Test messages go to the saved recipient.','mobile':'Use an access-controlled ntfy topic. Subscribe to the same server and topic in the mobile app.'}[key] }}</p>
+<form method="post" autocomplete="off">{{token(key)}}
+<div class="watch">{% for k,label,t in fields %}<label>{{label}}
+<input type="{{t}}" name="{{k}}" {% if t=='password' %}autocomplete="new-password" placeholder="{{'Saved · leave blank to keep' if stored else 'Enter credential'}}"{% else %}value="{{values[k]}}" {% if k!='GUIDE_MODEL' %}required{% endif %}{% endif %} {% if t=='number' %}min="1" max="65535"{% endif %}></label>{% endfor %}</div>
+{% if key=='ai' and stored %}<label class="confirm12"><input type="checkbox" name="clear"> Clear saved key for local use</label>{% endif %}
+<button name="action" value="save">Save and enable</button></form>
+<div class="row12 actions12">
+{% if state=='Enabled' %}
+<form method="post">{{token(key)}}{% if key!='ai' %}<label class="confirm12"><input type="checkbox" name="confirm" value="yes" required> Send a real test to the saved destination</label>{% endif %}
+<button class="secondary" name="action" value="test">{{'Test both models' if key=='ai' else 'Send test'}}</button></form>
+{% endif %}
+<form method="post">{{token(key)}}{% if state!='Disabled' %}<button class="secondary" name="action" value="disable">Disable</button>{% endif %}
+{% if state!='Environment defaults' %}<button class="secondary" name="action" value="reset">Forget settings and use environment</button>{% endif %}</form></div>
+<small>Environment values stay hidden. Saving replaces this group. Re-enter credentials if you change the destination. Tests use saved values only.</small>
+</section>
+{% endfor %}
+<h2 id="sources">Scrapers &amp; schedules</h2>
+{% for w,due in watches %}
+<section class="panel control"><div class="row12"><b>#{{w.id}} · {{w.goal}}</b><span class="tag12">{{due}}</span></div>
+<p>{{w.url}}</p>
+<form method="post">{{token('source')}}<input type="hidden" name="id" value="{{w.id}}">
+<div class="watch">
+{% for k,label,t,low,high in [('url','Public HTTPS page','url',0,0),('goal','Research question','text',0,0),('terms','Keywords separated by commas','text',0,0),('hours','Interval in hours','number',1,720),('depth','Additional pages','number',0,3),('threshold','Alert score','number',0,100)] %}
+<label>{{label}}<input type="{{t}}" name="{{k}}" value="{{w[k]}}" required {% if high %}min="{{low}}" max="{{high}}"{% endif %}></label>
+{% endfor %}</div><button name="action" value="save">Save schedule</button></form>
+<form class="actions12" method="post">{{token('source')}}<input type="hidden" name="id" value="{{w.id}}">
+<button class="secondary" name="action" value="scrape">Test saved page</button>
+<button class="secondary" name="action" value="preview">Preview next 3 runs</button></form>
+<small>Saving restarts the interval. Tests use the saved page and schedule. <a href="/research">Pause or queue a run</a></small></section>
+{% else %}<section class="panel control">No sources yet. <a href="/research">Add your first page</a> to test scraping and preview its schedule.</section>{% endfor %}
+<section class="panel control" id="checks"><h2>Test history</h2>
+{% for c in checks %}<p><b>{{c.kind|capitalize}}</b> · {{c.created}} UTC<br>{{c.result}}</p>{% else %}Your last eight test results will appear here.{% endfor %}</section>
+{% endblock %}
